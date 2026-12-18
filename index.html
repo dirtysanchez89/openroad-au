@@ -3,316 +3,313 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpenRoad AU | Plan your Aussie road trip, day by day</title>
-  <meta name="description" content="Plan an Aussie road trip the fun way. Pick a route, explore the interactive map, let the family vote on each day, and see your itinerary and rough budget.">
-  <meta name="theme-color" content="#003580">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23003580'/%3E%3Cpath d='M20 52 L30 14 H34 L44 52 H38 L36 42 H28 L26 52 Z' fill='%23febb02'/%3E%3C/svg%3E">
+  <title>OpenRoad AU - Calm Step-by-Step Australian Road Trip Planner</title>
+  <meta name="description" content="Plan an Australian road trip one easy step at a time. Pick a classic route or build your own, fill your days, let the family vote, and print a kids itinerary.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%230b2c59%27/%3E%3Ctext x=%2716%27 y=%2721%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27800%27 font-size=%2713%27 fill=%27%23febb02%27%3EOR%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="brand" href="./" aria-label="OpenRoad AU home">
+  <header class="top-header" id="top-header">
+    <div class="wizard-shell header-inner">
+      <button type="button" class="brand-btn" id="brand-home-btn" aria-label="OpenRoad AU Home">
         <span class="brand-mark" aria-hidden="true">OR</span>
-        <span class="brand-text">OpenRoad <strong>AU</strong></span>
-      </a>
-      <p class="tagline">Aussie road trips, planned day by day</p>
+        <span class="brand-text">OpenRoad AU</span>
+      </button>
+      <div class="header-step-pill" id="header-step-pill" aria-live="polite">Step 1 of 5</div>
     </div>
+    <nav class="progress-wrap" id="progress-wrap" aria-label="Trip planning steps">
+      <div class="wizard-shell">
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <ol class="progress-steps" id="progress-steps"></ol>
+      </div>
+    </nav>
   </header>
 
-  <!-- ORGANISER VIEW -->
-  <div id="planner-shell">
-    <section class="hero">
-      <div class="wrap">
-        <h1>Where are you heading next?</h1>
-        <p>Pick an iconic Aussie road trip, explore the route map, let the family vote on each day, and lock in your itinerary and rough budget.</p>
+  <main class="wizard-shell main-wrap" id="main-app">
+    <!-- STEP 1: Clean Front Page -->
+    <section class="step-screen" id="screen-1" aria-labelledby="s1-title">
+      <div class="welcome-hero">
+        <span class="eyebrow-pill">Free Australian Road Trip Planner</span>
+        <h1 id="s1-title">Plan your Aussie road trip, one easy step at a time</h1>
+        <p class="hero-sub">Pick a classic route or map your own towns, build each day without the clutter, and share the plan with your crew.</p>
+      </div>
+
+      <div class="start-choice-grid">
+        <button type="button" class="choice-card choice-card-route" id="start-preplanned-btn">
+          <span class="choice-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 24c4-9 8-4 11-11s6-6 11-5"/>
+              <circle cx="5" cy="24" r="2.5" fill="currentColor"/>
+              <circle cx="27" cy="8" r="2.5" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="choice-body">
+            <span class="choice-title">Pick a Pre-Planned Route</span>
+            <span class="choice-desc">Choose from 8 iconic Australian road trips with curated stops and stays</span>
+          </span>
+          <span class="choice-cta">Browse 8 routes &rarr;</span>
+        </button>
+
+        <button type="button" class="choice-card choice-card-custom" id="start-custom-btn">
+          <span class="choice-icon choice-icon-teal" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 7v18M7 16h18"/>
+              <rect x="4" y="4" width="24" height="24" rx="6"/>
+            </svg>
+          </span>
+          <span class="choice-body">
+            <span class="choice-title">Build Your Own Road Trip</span>
+            <span class="choice-desc">Start fresh: type your start town and add your own stops</span>
+          </span>
+          <span class="choice-cta choice-cta-teal">Start from scratch &rarr;</span>
+        </button>
       </div>
     </section>
 
-    <nav class="steps wrap" aria-label="Planner steps">
-      <button type="button" class="step-btn" data-step="1"><span class="step-num">1</span><span class="step-label">Pick Route</span></button>
-      <button type="button" class="step-btn" data-step="2"><span class="step-num">2</span><span class="step-label">Vote / Pick Days</span></button>
-      <button type="button" class="step-btn" data-step="3"><span class="step-num">3</span><span class="step-label">Trip &amp; Book</span></button>
-    </nav>
-
-    <main class="wrap layout">
-      <div class="main-col">
-        <!-- STEP 1 -->
-        <section class="step-panel" data-panel="1" aria-label="Step 1: Pick Route">
-          <div class="card">
-            <div class="card-head-row">
-              <div>
-                <h2>Choose your road trip</h2>
-                <p class="hint">8 iconic Australian drives, ready to customise day by day.</p>
-              </div>
-              <span class="route-count-pill">8 routes</span>
-            </div>
-            <div id="route-cards" class="route-grid"></div>
-          </div>
-
-          <div class="card map-showcase-card" id="step1-map-card">
-            <div id="route-hero-banner" class="route-hero-banner"></div>
-            <div id="route-map-step1" class="route-map-wrap"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-head-row">
-              <div>
-                <h2>Stops and nights</h2>
-                <p class="hint">Switch stops on or off, set nights, or add your own stop along the way.</p>
-              </div>
-              <button type="button" class="btn ghost small" id="toggle-custom-stop-btn">+ Add Your Own Stop</button>
-            </div>
-            <form id="custom-stop-form" class="inline-form" hidden>
-              <div class="form-grid-stop">
-                <div class="form-field">
-                  <label for="cs-name">Stop name</label>
-                  <input id="cs-name" type="text" maxlength="44" placeholder="e.g. Batemans Bay" required>
-                </div>
-                <div class="form-field">
-                  <label for="cs-nights">Nights</label>
-                  <select id="cs-nights">
-                    <option value="1" selected>1 night</option>
-                    <option value="2">2 nights</option>
-                    <option value="3">3 nights</option>
-                    <option value="4">4 nights</option>
-                    <option value="5">5 nights</option>
-                  </select>
-                </div>
-                <div class="form-field">
-                  <label for="cs-drive">Drive note (optional)</label>
-                  <input id="cs-drive" type="text" maxlength="40" placeholder="e.g. 1 hr 15 min, 95 km">
-                </div>
-              </div>
-              <div class="form-actions">
-                <button type="submit" class="btn primary">Add Stop</button>
-                <button type="button" class="btn ghost" id="cancel-custom-stop-btn">Cancel</button>
-              </div>
-            </form>
-            <ul id="stop-list" class="stop-list"></ul>
-          </div>
-
-          <div class="card two-col">
-            <div>
-              <h2>Who is coming?</h2>
-              <div id="vibe-choices" class="pill-row"></div>
-            </div>
-            <div>
-              <h2>Budget style</h2>
-              <div id="budget-choices" class="pill-row"></div>
-            </div>
-          </div>
-
-          <div class="card vote-banner compact">
-            <div class="vote-banner-text">
-              <span class="vote-kicker">Family Vote Game</span>
-              <h3>Want the whole family to pick?</h3>
-              <p class="hint">Send a vote link to the group chat, tally the winners, or build a Google Form for this route.</p>
-            </div>
-            <div class="vote-actions">
-              <button type="button" class="btn amber" data-action="send-vote">Send to Family to Vote</button>
-              <button type="button" class="btn ghost" data-action="open-tally">Tally Family Votes</button>
-              <button type="button" class="btn ghost" data-action="open-gform">Make a Google Form</button>
-            </div>
-          </div>
-
-          <div class="step-nav">
-            <button type="button" class="btn primary big" data-step="2">Next: Vote / Pick Days</button>
-          </div>
-        </section>
-
-        <!-- STEP 2 -->
-        <section class="step-panel" data-panel="2" aria-label="Step 2: Vote or Pick Days">
-          <div class="card vote-banner">
-            <div class="vote-banner-text">
-              <span class="vote-kicker">Family Vote Game</span>
-              <h2>Let the Family Vote</h2>
-              <p class="hint">Turn trip planning into a game. Send a quick vote link to the group chat (no account needed), tally everyone's picks, or build a Google Form.</p>
-            </div>
-            <div class="vote-actions">
-              <button type="button" class="btn amber" data-action="send-vote">Send to Family to Vote</button>
-              <button type="button" class="btn primary" data-action="open-tally">Tally Family Votes</button>
-              <button type="button" class="btn ghost" data-action="open-gform">Make a Google Form</button>
-            </div>
-          </div>
-
-          <div class="card toolbar">
-            <div>
-              <h2>Or pick each day yourself</h2>
-              <p class="hint">Tap a card to add it to your day, or add your own custom activity, food stop or stay.</p>
-            </div>
-            <div class="toolbar-actions">
-              <button type="button" class="btn amber" id="fill-trip">Surprise Me</button>
-              <button type="button" class="btn ghost" id="clear-trip">Clear picks</button>
-            </div>
-          </div>
-
-          <div class="card map-step2-card" id="step2-map-card">
-            <div id="route-map-step2" class="route-map-wrap compact"></div>
-          </div>
-
-          <div id="day-tabs" class="day-tabs" role="tablist"></div>
-          <div id="day-panels"></div>
-
-          <div class="step-nav">
-            <button type="button" class="btn ghost" data-step="1">Back: Pick Route</button>
-            <button type="button" class="btn primary big" data-step="3">Next: Trip &amp; Book</button>
-          </div>
-        </section>
-
-        <!-- STEP 3 -->
-        <section class="step-panel" data-panel="3" aria-label="Step 3: Trip and Book">
-          <div class="card toolbar no-print">
-            <div class="toolbar-actions">
-              <button type="button" class="btn primary" id="copy-link">Copy Share Link</button>
-              <button type="button" class="btn ghost" id="print-trip">Print / Save Trip PDF</button>
-              <button type="button" class="btn ghost" data-step="2">Back to Days</button>
-            </div>
-          </div>
-          <div id="itinerary" class="card"></div>
-        </section>
-
-        <p class="disclaimer">Prices, drive times and durations are rough estimates only and can change with season, dates and availability. Some outbound links may earn us a small affiliate commission at no extra cost to you.</p>
+    <!-- STEP 2: Choose Route OR Build Your Own -->
+    <section class="step-screen" id="screen-2" hidden aria-labelledby="s2-title">
+      <div class="screen-head">
+        <h2 id="s2-title">Choose your route</h2>
+        <p class="screen-sub" id="s2-sub">Tap a road trip to select it, then continue to set your stops and crew.</p>
       </div>
 
-      <aside class="side-col no-print" aria-label="Trip summary">
-        <div id="summary" class="card summary"></div>
-      </aside>
-    </main>
-  </div>
+      <!-- Path A: 8 Pre-Planned Routes -->
+      <div id="s2-preplanned-panel">
+        <div class="route-grid" id="route-grid"></div>
+      </div>
 
-  <!-- FAMILY VOTE MODE VIEW -->
-  <div id="vote-shell" class="vote-shell" hidden>
-    <section class="vote-hero">
-      <div class="wrap vote-hero-inner">
+      <!-- Path B: Build Your Own Trip -->
+      <div id="s2-custom-panel" hidden>
+        <div class="calm-card">
+          <h3 class="card-section-title">Trip basics</h3>
+          <div class="form-row-2">
+            <label class="field-label">
+              <span>Trip Name</span>
+              <input type="text" id="byo-title" class="text-input" placeholder="e.g. East Coast Family Road Trip" maxlength="80">
+            </label>
+            <label class="field-label">
+              <span>Start Town</span>
+              <input type="text" id="byo-start" class="text-input" placeholder="e.g. Sydney" maxlength="60">
+            </label>
+          </div>
+        </div>
+
+        <div class="calm-card">
+          <h3 class="card-section-title">Add your stops</h3>
+          <p class="muted-note">Add each town you plan to stay in, in driving order.</p>
+          <div class="byo-add-grid">
+            <label class="field-label">
+              <span>Stop Name</span>
+              <input type="text" id="byo-stop-name" class="text-input" placeholder="e.g. Kiama" maxlength="60">
+            </label>
+            <label class="field-label">
+              <span>Nights</span>
+              <select id="byo-stop-nights" class="text-input">
+                <option value="1">1 night</option>
+                <option value="2" selected>2 nights</option>
+                <option value="3">3 nights</option>
+                <option value="4">4 nights</option>
+                <option value="5">5 nights</option>
+              </select>
+            </label>
+            <label class="field-label">
+              <span>Drive note (optional)</span>
+              <input type="text" id="byo-stop-drive" class="text-input" placeholder="e.g. 2 hr, 160 km" maxlength="50">
+            </label>
+          </div>
+          <div class="inline-actions">
+            <button type="button" class="btn btn-teal" id="byo-add-stop-btn">+ Add Stop</button>
+          </div>
+
+          <div class="byo-stop-list" id="byo-stop-list"></div>
+        </div>
+      </div>
+
+      <div class="wizard-nav-bar">
+        <button type="button" class="btn btn-ghost" data-nav="back">&larr; Back</button>
+        <button type="button" class="btn btn-primary" id="s2-next-btn" data-nav="next">Next: Stops &amp; Crew &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: Stops, Nights & Crew -->
+    <section class="step-screen" id="screen-3" hidden aria-labelledby="s3-title">
+      <div class="screen-head">
+        <h2 id="s3-title">Stops, nights and crew</h2>
+        <p class="screen-sub" id="s3-sub">Switch stops on or off, set how many nights at each town, and pick who is coming.</p>
+      </div>
+
+      <div class="calm-card">
+        <div class="card-head-row">
+          <h3 class="card-section-title">Your stops</h3>
+          <span class="soft-badge" id="s3-stops-summary"></span>
+        </div>
+        <div class="stops-list" id="s3-stops-list"></div>
+
+        <div class="add-stop-wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="s3-toggle-add-stop">+ Add Another Stop</button>
+          <div class="add-stop-form" id="s3-add-stop-form" hidden>
+            <div class="byo-add-grid">
+              <label class="field-label">
+                <span>Town or Stop Name</span>
+                <input type="text" id="s3-new-stop-name" class="text-input" placeholder="e.g. Batemans Bay" maxlength="60">
+              </label>
+              <label class="field-label">
+                <span>Nights</span>
+                <select id="s3-new-stop-nights" class="text-input">
+                  <option value="1" selected>1 night</option>
+                  <option value="2">2 nights</option>
+                  <option value="3">3 nights</option>
+                  <option value="4">4 nights</option>
+                  <option value="5">5 nights</option>
+                </select>
+              </label>
+              <label class="field-label">
+                <span>Drive note (optional)</span>
+                <input type="text" id="s3-new-stop-drive" class="text-input" placeholder="e.g. 1 hr 30 min, 110 km" maxlength="50">
+              </label>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-teal btn-sm" id="s3-save-new-stop">Save Stop</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="s3-cancel-new-stop">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="calm-card">
+        <h3 class="card-section-title">Who is coming?</h3>
+        <div class="pill-choice-grid" id="s3-vibe-grid"></div>
+
+        <h3 class="card-section-title mt-lg">Budget style</h3>
+        <div class="pill-choice-grid pill-choice-grid-3" id="s3-budget-grid"></div>
+      </div>
+
+      <div class="calm-card map-collapse-card">
+        <button type="button" class="map-toggle-btn" id="s3-map-toggle" aria-expanded="false">
+          <span>
+            <strong>View Route Map</strong>
+            <span class="map-toggle-sub" id="s3-map-toggle-sub">See your stops and drive times</span>
+          </span>
+          <span class="map-chevron" id="s3-map-chevron" aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="map-collapse-body" id="s3-map-body" hidden>
+          <div class="map-canvas-wrap" id="s3-map-container"></div>
+          <div class="map-stop-detail" id="s3-map-detail">Tap any numbered pin to see stop details.</div>
+        </div>
+      </div>
+
+      <div class="wizard-nav-bar">
+        <button type="button" class="btn btn-ghost" data-nav="back">&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-nav="next">Next: Plan Your Days &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 4: Fill Your Days (One Day at a Time) -->
+    <section class="step-screen" id="screen-4" hidden aria-labelledby="s4-title">
+      <div class="screen-head screen-head-split">
         <div>
-          <span class="vote-kicker light">Family Vote Game</span>
-          <h1 id="vote-route-title">Vote on our road trip</h1>
-          <p>Pick your favourites for each day, then copy your vote back to the group chat!</p>
+          <h2 id="s4-title">Plan your days</h2>
+          <p class="screen-sub">Pick one day at a time. Tap what looks good for your crew.</p>
         </div>
-        <button type="button" class="btn ghost-light small" id="exit-vote-mode">Exit Vote Mode</button>
+        <div class="running-est-pill" id="s4-running-est" aria-live="polite">Est. A$0</div>
+      </div>
+
+      <div class="day-pills-bar" id="s4-day-pills" role="tablist" aria-label="Trip days"></div>
+
+      <div class="day-focus-banner" id="s4-day-banner"></div>
+
+      <div class="day-actions-row">
+        <button type="button" class="btn btn-gold" id="s4-surprise-btn">Surprise Me</button>
+        <button type="button" class="btn btn-outline" id="s4-custom-pick-btn">+ Add Custom Pick</button>
+        <button type="button" class="btn btn-outline" id="s4-family-vote-btn">Let the Family Vote</button>
+      </div>
+
+      <div id="s4-custom-pick-wrap" hidden></div>
+
+      <div id="s4-slots-wrap"></div>
+
+      <div class="wizard-nav-bar">
+        <button type="button" class="btn btn-ghost" data-nav="back">&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-nav="next">Next: View My Trip &rarr;</button>
       </div>
     </section>
 
-    <main class="wrap vote-main">
-      <div class="card vote-meta-card">
-        <div class="vote-name-field">
-          <label for="voter-name">Your name</label>
-          <input id="voter-name" type="text" maxlength="32" placeholder="Enter your name (e.g. Sam)" autocomplete="given-name">
-        </div>
-        <div class="vote-progress-wrap">
-          <div class="vote-progress-top">
-            <strong id="vote-day-counter">Day 1 of 1</strong>
-            <span id="vote-picks-counter">0 of 4 picks</span>
+    <!-- STEP 5: Your Finished Trip (with Full Trip & Kids' Itinerary toggle) -->
+    <section class="step-screen" id="screen-5" hidden aria-labelledby="s5-title">
+      <div class="trip-view-switcher no-print" id="s5-view-switcher">
+        <button type="button" class="view-tab active" id="tab-full-trip" aria-pressed="true">Full Trip &amp; Budget</button>
+        <button type="button" class="view-tab view-tab-kids" id="tab-kids-trip" aria-pressed="false">Kids' Itinerary (No Prices)</button>
+      </div>
+
+      <!-- Full Trip & Budget View -->
+      <div id="s5-full-view">
+        <div class="trip-hero-card" id="s5-trip-hero"></div>
+
+        <div class="calm-card budget-card" id="s5-budget-card"></div>
+
+        <div class="calm-card map-collapse-card no-print">
+          <button type="button" class="map-toggle-btn" id="s5-map-toggle" aria-expanded="false">
+            <span>
+              <strong>Route Map</strong>
+              <span class="map-toggle-sub">Tap to view your route and drive times</span>
+            </span>
+            <span class="map-chevron" id="s5-map-chevron" aria-hidden="true">&#9662;</span>
+          </button>
+          <div class="map-collapse-body" id="s5-map-body" hidden>
+            <div class="map-canvas-wrap" id="s5-map-container"></div>
           </div>
-          <div class="progress-track" aria-hidden="true">
-            <div id="vote-progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="itinerary-days-list" id="s5-itinerary-list"></div>
+
+        <div class="calm-card finish-actions-card no-print">
+          <h3 class="card-section-title">Share, print or vote</h3>
+          <div class="finish-actions-grid">
+            <button type="button" class="btn btn-primary" id="s5-copy-share-btn">Copy Share Link</button>
+            <button type="button" class="btn btn-teal" id="s5-copy-kids-btn">Copy Kids' Link</button>
+            <button type="button" class="btn btn-primary" id="s5-calendar-btn">Add All Events to Calendar (.ics)</button>
+            <button type="button" class="btn btn-outline" id="s5-tally-btn">Tally Family Votes</button>
+            <button type="button" class="btn btn-outline" id="s5-print-btn">Print / Save PDF</button>
+            <button type="button" class="btn btn-outline" id="s5-print-kids-btn">Print Kids' PDF</button>
+            <button type="button" class="btn btn-ghost" id="s5-start-over-btn">Start Another Trip</button>
           </div>
         </div>
       </div>
 
-      <div id="vote-day-tabs" class="day-tabs" role="tablist"></div>
-      <div id="vote-day-panels"></div>
+      <!-- Kids' Itinerary (No $) View -->
+      <div id="s5-kids-view" hidden></div>
+    </section>
 
-      <div class="card vote-submit-bar">
-        <div class="vote-submit-nav">
-          <button type="button" class="btn ghost" id="vote-prev-day">Previous Day</button>
-          <button type="button" class="btn ghost" id="vote-next-day">Next Day</button>
-        </div>
-        <button type="button" class="btn amber big" id="copy-my-vote">Copy My Vote</button>
-      </div>
+    <!-- FAMILY VOTE MODE (#vote=...) -->
+    <section class="step-screen" id="screen-vote" hidden aria-labelledby="vote-title"></section>
+  </main>
 
-      <div id="vote-copied-box" class="card vote-copied-box" hidden>
-        <h3>Vote copied! Paste it in the family chat</h3>
-        <p class="hint">Your group-chat message is ready below. Paste it into WhatsApp or iMessage so the organiser can tally everyone's picks.</p>
-        <textarea id="vote-copied-text" rows="5" readonly aria-label="Your vote message"></textarea>
-        <div class="toolbar-actions">
-          <button type="button" class="btn primary" id="copy-my-vote-again">Copy Again</button>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <!-- MODAL: SEND TO FAMILY TO VOTE -->
-  <div id="share-vote-modal" class="modal-backdrop" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="share-vote-title">
-      <div class="modal-head">
-        <h2 id="share-vote-title">Send to Family to Vote</h2>
-        <button type="button" class="modal-close" data-close-modal="share-vote-modal" aria-label="Close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <p class="modal-status" id="share-vote-status">Vote link copied! Paste it straight into WhatsApp or iMessage.</p>
-        <label class="field-label" for="share-vote-url">Vote link</label>
-        <div class="copy-row">
-          <input id="share-vote-url" type="text" readonly>
-          <button type="button" class="btn primary" id="copy-vote-url-btn">Copy Link</button>
-        </div>
-        <label class="field-label" for="share-vote-msg">Ready-to-paste group chat message</label>
-        <textarea id="share-vote-msg" rows="4" readonly></textarea>
-        <div class="modal-actions">
-          <button type="button" class="btn amber" id="copy-vote-msg-btn">Copy Message &amp; Link</button>
-          <button type="button" class="btn ghost" id="preview-vote-mode-btn">Preview Vote Mode</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: TALLY FAMILY VOTES -->
-  <div id="tally-modal" class="modal-backdrop" hidden>
-    <div class="modal-dialog wide" role="dialog" aria-modal="true" aria-labelledby="tally-modal-title">
-      <div class="modal-head">
-        <h2 id="tally-modal-title">Tally Family Votes</h2>
-        <button type="button" class="modal-close" data-close-modal="tally-modal" aria-label="Close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <p class="hint">Paste one or more replies from the family chat below. You can paste a whole block of messy chat messages at once and every <code>OPENROAD-VOTE:...</code> code will be picked up automatically.</p>
-        <label class="field-label" for="tally-input">Paste family vote messages</label>
-        <textarea id="tally-input" rows="5" placeholder="Paste replies containing OPENROAD-VOTE:... codes here"></textarea>
-        <div id="tally-voters-bar" class="tally-voters-bar"></div>
-        <div id="tally-results" class="tally-results"></div>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="btn ghost" data-close-modal="tally-modal">Cancel</button>
-        <button type="button" class="btn primary big" id="lock-in-winners" disabled>Lock In Winners</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: MAKE A GOOGLE FORM -->
-  <div id="gform-modal" class="modal-backdrop" hidden>
-    <div class="modal-dialog wide" role="dialog" aria-modal="true" aria-labelledby="gform-modal-title">
-      <div class="modal-head">
-        <h2 id="gform-modal-title">Make a Google Form</h2>
-        <button type="button" class="modal-close" data-close-modal="gform-modal" aria-label="Close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <p id="gform-summary" class="modal-status"></p>
-        <ol class="howto-steps">
-          <li>Open <a href="https://script.new" target="_blank" rel="noopener">script.new</a> (or open <a href="https://forms.new" target="_blank" rel="noopener">forms.new</a>, click the three dots &rarr; Script editor).</li>
-          <li>Paste the script below and click <strong>Run</strong> (approve Google Forms permission once).</li>
-          <li>Copy the Form link from the Execution Log and drop it in the family chat!</li>
-        </ol>
-        <div class="modal-actions">
-          <button type="button" class="btn primary" id="copy-gform-script">Copy Google Form Script</button>
-          <button type="button" class="btn amber" id="copy-gform-questions">Copy Questions List</button>
-        </div>
-        <div class="preview-tabs" role="tablist">
-          <button type="button" class="preview-tab active" data-gform-tab="script" aria-selected="true">Google Apps Script</button>
-          <button type="button" class="preview-tab" data-gform-tab="questions" aria-selected="false">Plain Questions List</button>
-        </div>
-        <pre id="gform-preview" class="code-preview"></pre>
-      </div>
-    </div>
-  </div>
-
-  <footer class="site-footer no-print">
-    <div class="wrap">
-      <p><strong>OpenRoad AU</strong> &middot; Plan the drive, pick the fun.</p>
-      <p class="small-note">Estimates only. Check details with operators before you book. Some links may earn a small affiliate commission at no extra cost to you.</p>
+  <footer class="site-footer" id="site-footer">
+    <div class="wizard-shell">
+      <p>Prices shown are rough estimates in Australian dollars (A$) for planning only and can change by season. Booking.com and Viator links may include partner referral tags at no extra cost to you.</p>
     </div>
   </footer>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- MODAL: Family Vote & Google Form Hub -->
+  <div class="modal-backdrop" id="modal-family-hub" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="hub-modal-title">
+      <div class="modal-head">
+        <h3 id="hub-modal-title">Let the Family Vote</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-family-hub" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" data-hub-tab="send">Send Vote Link</button>
+        <button type="button" class="modal-tab" data-hub-tab="tally">Tally Votes</button>
+        <button type="button" class="modal-tab" data-hub-tab="gform">Google Form</button>
+      </div>
+      <div class="modal-body" id="hub-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="affiliateConfig.js"></script>
   <script src="data.js"></script>
