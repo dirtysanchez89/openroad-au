@@ -1742,3 +1742,243 @@ body.kids-direct #s5-view-switcher {
 .start-date-input {
   color: var(--ink);
 }
+
+/* ---------- v4.1: iOS Safari safe-area bottom padding ---------- */
+.step-screen {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.toast {
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- v4.1: Town autocomplete ---------- */
+.ac-wrap {
+  position: relative;
+  display: block;
+}
+
+.ac-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 1500;
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(11, 44, 89, 0.18);
+  max-height: 308px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.ac-list[hidden] {
+  display: none;
+}
+
+.ac-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid #eef2f8;
+  background: #ffffff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ac-item:last-child {
+  border-bottom: 0;
+}
+
+.ac-item:hover,
+.ac-item.active,
+.ac-item:focus-visible {
+  background: var(--teal-soft);
+  outline: none;
+}
+
+.ac-state {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.ac-note {
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-soft);
+}
+
+.calm-card:has(.ac-list:not([hidden])),
+.field-label:has(.ac-list:not([hidden])) {
+  position: relative;
+  z-index: 1400;
+}
+
+/* ---------- v4.1: Interactive Australia map picker ---------- */
+.map-mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.map-mode-btn {
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.map-mode-btn.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+.map-mode-btn[data-map-mode="stop"].active {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+.byo-map-wrap {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #dceaf5;
+}
+
+.byo-map {
+  width: 100%;
+  height: 340px;
+  z-index: 0;
+}
+
+.byo-map-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+  background: #eef4fa;
+}
+
+.byo-map-fallback[hidden] {
+  display: none;
+}
+
+.map-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.map-picker-status {
+  margin: 0;
+  flex: 1 1 220px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.map-picker-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.map-attrib {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.or-pin {
+  background: transparent;
+  border: 0;
+}
+
+.or-pin span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.or-pin span b {
+  font-weight: 800;
+}
+
+.or-pin-start span {
+  background: var(--blue);
+}
+
+.or-pin-pending span {
+  background: var(--gold-dark);
+  border-style: dashed;
+}
+
+.leaflet-tooltip.or-town-tip {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (min-width: 760px) {
+  .byo-map {
+    height: 440px;
+  }
+}
+
+@media (max-width: 420px) {
+  .map-mode-btn {
+    font-size: 13px;
+  }
+}
+
+@media print {
+  .map-picker-card,
+  .ac-list {
+    display: none !important;
+  }
+}

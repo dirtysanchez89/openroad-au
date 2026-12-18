@@ -2,11 +2,12 @@
 <html lang="en-AU">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>OpenRoad AU - Calm Step-by-Step Australian Road Trip Planner</title>
   <meta name="description" content="Plan an Australian road trip one easy step at a time. Pick a classic route or build your own, fill your days, let the family vote, and print a kids itinerary.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%230b2c59%27/%3E%3Ctext x=%2716%27 y=%2721%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27800%27 font-size=%2713%27 fill=%27%23febb02%27%3EOR%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
 <body>
   <header class="top-header" id="top-header">
@@ -61,7 +62,7 @@
           </span>
           <span class="choice-body">
             <span class="choice-title">Build Your Own Road Trip</span>
-            <span class="choice-desc">Start fresh: type your start town and add your own stops</span>
+            <span class="choice-desc">Start fresh: tap towns on the map or type them, with suggestions as you type</span>
           </span>
           <span class="choice-cta choice-cta-teal">Start from scratch &rarr;</span>
         </button>
@@ -91,9 +92,36 @@
             </label>
             <label class="field-label">
               <span>Start Town</span>
-              <input type="text" id="byo-start" class="text-input" placeholder="e.g. Sydney" maxlength="60">
+              <span class="ac-wrap">
+                <input type="text" id="byo-start" class="text-input" placeholder="e.g. Sydney" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="byo-start-ac">
+                <div class="ac-list" id="byo-start-ac" role="listbox" aria-label="Start town suggestions" hidden></div>
+              </span>
             </label>
           </div>
+        </div>
+
+        <div class="calm-card map-picker-card">
+          <div class="card-head-row">
+            <h3 class="card-section-title">Pick on the map</h3>
+            <span class="soft-badge" id="byo-map-count"></span>
+          </div>
+          <p class="muted-note">Tap the map or a town dot, or type a town above or below. Your route line joins each stop in driving order.</p>
+          <div class="map-mode-toggle" role="group" aria-label="What a map tap sets">
+            <button type="button" class="map-mode-btn active" id="map-mode-start" data-map-mode="start" aria-pressed="true">Tap map to set: Start Town</button>
+            <button type="button" class="map-mode-btn" id="map-mode-stop" data-map-mode="stop" aria-pressed="false">Tap map to add: Next Stop</button>
+          </div>
+          <div class="byo-map-wrap">
+            <div id="byo-map" class="byo-map" aria-label="Map of Australia for picking towns"></div>
+            <div class="byo-map-fallback" id="byo-map-fallback" hidden>The map needs an internet connection to load. You can still type your towns below and pick them from the suggestions.</div>
+          </div>
+          <div class="map-picker-foot">
+            <p class="map-picker-status" id="byo-map-status" aria-live="polite">Tap the map to set your start town.</p>
+            <div class="map-picker-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="byo-map-fit-btn">Show whole route</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="byo-map-undo-btn">Undo last map tap</button>
+            </div>
+          </div>
+          <p class="map-attrib">Map data &copy; OpenStreetMap contributors</p>
         </div>
 
         <div class="calm-card">
@@ -102,7 +130,10 @@
           <div class="byo-add-grid">
             <label class="field-label">
               <span>Stop Name</span>
-              <input type="text" id="byo-stop-name" class="text-input" placeholder="e.g. Kiama" maxlength="60">
+              <span class="ac-wrap">
+                <input type="text" id="byo-stop-name" class="text-input" placeholder="e.g. Kiama" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="byo-stop-name-ac">
+                <div class="ac-list" id="byo-stop-name-ac" role="listbox" aria-label="Stop town suggestions" hidden></div>
+              </span>
             </label>
             <label class="field-label">
               <span>Nights</span>
@@ -153,7 +184,10 @@
             <div class="byo-add-grid">
               <label class="field-label">
                 <span>Town or Stop Name</span>
-                <input type="text" id="s3-new-stop-name" class="text-input" placeholder="e.g. Batemans Bay" maxlength="60">
+                <span class="ac-wrap">
+                  <input type="text" id="s3-new-stop-name" class="text-input" placeholder="e.g. Batemans Bay" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="s3-new-stop-name-ac">
+                  <div class="ac-list" id="s3-new-stop-name-ac" role="listbox" aria-label="Stop town suggestions" hidden></div>
+                </span>
               </label>
               <label class="field-label">
                 <span>Nights</span>
@@ -311,6 +345,7 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="affiliateConfig.js"></script>
   <script src="data.js"></script>
   <script src="app.js"></script>

@@ -1,4 +1,4 @@
-/* OpenRoad AU v4 - Calm 5-step mobile-first road trip wizard with Build Your Own, Family Vote, Google Form & Kids' Itinerary (No $). Vanilla JS, no build step. */
+/* OpenRoad AU v4.1 - Calm 5-step mobile-first road trip wizard with Build Your Own, Family Vote, Google Form & Kids' Itinerary (No $). Vanilla JS, no build step. */
 (function () {
   "use strict";
 
@@ -194,6 +194,8 @@
       route: r.id,
       customTitle: "",
       customStart: "",
+      customStartLat: null,
+      customStartLon: null,
       vibe: "family",
       budget: "mid",
       stops: stops,
@@ -421,6 +423,9 @@
     if (state.mode === "custom") {
       payload.ct = state.customTitle || "";
       payload.cs = state.customStart || "";
+      if (isFiniteNum(state.customStartLat) && isFiniteNum(state.customStartLon)) {
+        payload.csl = [state.customStartLat, state.customStartLon];
+      }
     }
     if (state.customStops && state.customStops.length) payload.x = state.customStops;
     if (state.customPicks && Object.keys(state.customPicks).length) payload.cp = state.customPicks;
@@ -437,6 +442,10 @@
     if (mode === "custom") {
       st.customTitle = String(d.ct || "").slice(0, 80);
       st.customStart = String(d.cs || "").slice(0, 60);
+      if (Array.isArray(d.csl) && typeof d.csl[0] === "number" && typeof d.csl[1] === "number") {
+        st.customStartLat = d.csl[0];
+        st.customStartLon = d.csl[1];
+      }
       st.stops = {};
     }
     if (d.vb) st.vibe = d.vb;
@@ -848,6 +857,8 @@
       $("#byo-title").value = state.customTitle || "";
       $("#byo-start").value = state.customStart || "";
       renderByoStopList();
+      syncMapModeForState();
+      initByoMap();
     }
   }
 
@@ -1684,20 +1695,745 @@
       return false;
     }
     var nights = Math.max(MIN_NIGHTS, Math.min(MAX_NIGHTS, parseInt(nightsEl.value, 10) || 1));
+    var coord = coordForInputValue(nameEl);
+    if (coord && !String(driveEl.value || "").trim()) {
+      fillDriveNote(driveEl.id, previousPointFor(nameEl.id), coord, false);
+    }
     var parsed = parseDriveNote(driveEl.value);
-    var id = "cstop_" + Date.now().toString(36) + "_" + Math.floor(Math.random() * 999);
-    state.customStops.push({
+    var id = newStopId();
+    var newStop = {
       id: id,
       name: name,
       nights: nights,
       km: parsed.km,
       mins: parsed.mins,
       driveNote: parsed.driveNote
-    });
+    };
+    if (coord) {
+      newStop.lat = coord.lat;
+      newStop.lon = coord.lon;
+    }
+    state.customStops.push(newStop);
     state.stops[id] = { on: true, nights: nights };
     nameEl.value = "";
     driveEl.value = "";
+    delete inputPicks[nameEl.id];
+    delete autoDriveValues[driveEl.id];
+    if (nameEl.id === "byo-stop-name") pendingStop = null;
+    closeAc(nameEl.id);
     return true;
+  }
+
+
+  /* ---------- v4.1: Town lookup, autocomplete and map picker ---------- */
+  var AU_TOWNS = (DATA.auTowns || []).map(function (row) {
+    return { name: row[0], state: row[1], lat: row[2], lon: row[3], src: "local" };
+  });
+  var STATE_ABBR = {
+    "new south wales": "NSW", "victoria": "VIC", "queensland": "QLD", "south australia": "SA",
+    "western australia": "WA", "tasmania": "TAS", "northern territory": "NT", "australian capital territory": "ACT"
+  };
+  var NOMINATIM = "https://nominatim.openstreetmap.org/";
+  var AC_INPUTS = {
+    "byo-start": { drive: null },
+    "byo-stop-name": { drive: "byo-stop-drive" },
+    "s3-new-stop-name": { drive: "s3-new-stop-drive" }
+  };
+  var inputPicks = {};
+  var acState = {};
+  var byoMap = null;
+  var byoLayers = null;
+  var byoTownLayer = null;
+  var mapTapMode = "start";
+  var pendingStop = null;
+  var mapTapSeq = 0;
+  var lastDotClickAt = 0;
+  var lastMapAction = null;
+  var leafletLoading = false;
+  var autoDriveValues = {};
+
+  function normText(s) {
+    var t = String(s == null ? "" : s).toLowerCase();
+    if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return t.replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function townLabel(t) { return t.state ? t.name + ", " + t.state : t.name; }
+  var stopSeq = 0;
+  function newStopId() {
+    stopSeq++;
+    return "cstop_" + Date.now().toString(36) + "_" + stopSeq + "_" + Math.floor(Math.random() * 999);
+  }
+  function townKey(t) { return normText(t.name) + "|" + String(t.state || "").toLowerCase(); }
+  function isFiniteNum(n) { return typeof n === "number" && isFinite(n); }
+  function hasCoord(o) { return !!o && isFiniteNum(o.lat) && isFiniteNum(o.lon); }
+
+  function stateAbbr(st) {
+    var s = String(st || "").trim();
+    if (!s) return "";
+    if (/^(NSW|VIC|QLD|SA|WA|TAS|NT|ACT)$/i.test(s)) return s.toUpperCase();
+    return STATE_ABBR[s.toLowerCase()] || "";
+  }
+
+  function findBundledTown(text) {
+    var q = normText(text);
+    if (!q) return null;
+    var wantState = "";
+    var m = /^(.*?)[ ,]+(nsw|vic|qld|sa|wa|tas|nt|act)$/.exec(q);
+    if (m && m[1]) { q = m[1].trim(); wantState = m[2]; }
+    var hits = AU_TOWNS.filter(function (t) {
+      return normText(t.name) === q && (!wantState || t.state.toLowerCase() === wantState);
+    });
+    return hits.length ? hits[0] : null;
+  }
+
+  function localTownMatches(query) {
+    var q = normText(query);
+    if (q.length < 2) return [];
+    var scored = [];
+    AU_TOWNS.forEach(function (t, idx) {
+      var n = normText(t.name);
+      var full = normText(townLabel(t));
+      var score = -1;
+      if (n.indexOf(q) === 0) score = 0;
+      else if (n.split(" ").some(function (w) { return w.indexOf(q) === 0; })) score = 1;
+      else if (full.indexOf(q) === 0) score = 1;
+      else if (n.indexOf(q) > 0) score = 2;
+      if (score >= 0) scored.push({ t: t, score: score, idx: idx });
+    });
+    scored.sort(function (a, b) { return a.score - b.score || a.idx - b.idx; });
+    return scored.slice(0, 8).map(function (x) { return x.t; });
+  }
+
+  function placeFromNominatim(item) {
+    if (!item) return null;
+    var a = item.address || {};
+    if (a.country_code && String(a.country_code).toLowerCase() !== "au") return null;
+    var kind = String(item.addresstype || item.type || "");
+    if (/^(state|country)$/.test(kind)) return null;
+    var name = a.city || a.town || a.village || a.hamlet || "";
+    if (!name && /^(city|town|village|hamlet|suburb|municipality|locality)$/.test(kind)) name = item.name || "";
+    if (!name) name = a.suburb || a.locality || "";
+    if (!name) name = a.municipality || a.county || "";
+    if (!name && kind !== "administrative") name = item.name || "";
+    if (!name && item.display_name) name = String(item.display_name).split(",")[0];
+    name = String(name || "").trim();
+    if (/^(district|city|shire|municipality|county|region) of\b|\b(council|shire|region|district)$/i.test(name)) return null;
+    var lat = parseFloat(item.lat);
+    var lon = parseFloat(item.lon);
+    if (!name || !isFinite(lat) || !isFinite(lon)) return null;
+    return { name: name, state: stateAbbr(a.state), lat: lat, lon: lon, src: "live" };
+  }
+
+  function fetchJson(url, ms) {
+    if (typeof fetch !== "function") return Promise.reject(new Error("no fetch"));
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms || 7000);
+    return fetch(url, { headers: { "Accept": "application/json" }, signal: ctrl ? ctrl.signal : undefined })
+      .then(function (res) {
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }, function (err) { clearTimeout(timer); throw err; });
+  }
+
+  function nearestBundledTown(lat, lon) {
+    var best = null;
+    var bestD = Infinity;
+    AU_TOWNS.forEach(function (t) {
+      var d = haversineKm({ lat: lat, lon: lon }, t);
+      if (d < bestD) { bestD = d; best = t; }
+    });
+    return best ? { town: best, km: bestD } : null;
+  }
+
+  function haversineKm(a, b) {
+    var R = 6371;
+    var rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad;
+    var dLon = (b.lon - a.lon) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  function driveEstimate(from, to) {
+    var road = haversineKm(from, to) * 1.25;
+    var km = Math.max(1, Math.round(road));
+    var mins = Math.max(5, Math.round(road / 82 * 60));
+    if (mins >= 60) mins = Math.round(mins / 5) * 5;
+    var time;
+    if (mins < 60) time = "~" + mins + " min";
+    else {
+      var h = Math.floor(mins / 60);
+      var mm = mins % 60;
+      time = "~" + h + " hr" + (mm ? " " + mm + " min" : "");
+    }
+    return { text: time + ", " + km + " km", km: km, mins: mins };
+  }
+
+  function startCoord() {
+    if (isFiniteNum(state.customStartLat) && isFiniteNum(state.customStartLon)) {
+      return { lat: state.customStartLat, lon: state.customStartLon };
+    }
+    var b = findBundledTown(state.customStart);
+    return b ? { lat: b.lat, lon: b.lon } : null;
+  }
+
+  function stopCoord(cs) {
+    if (hasCoord(cs)) return { lat: cs.lat, lon: cs.lon };
+    var b = findBundledTown(cs.name);
+    return b ? { lat: b.lat, lon: b.lon } : null;
+  }
+
+  /* Previous point before a new stop in a given input context. */
+  function previousPointFor(inputId) {
+    var list = state.customStops || [];
+    if (inputId === "s3-new-stop-name" && state.mode !== "custom") {
+      for (var j = list.length - 1; j >= 0; j--) {
+        var c0 = stopCoord(list[j]);
+        if (c0) return c0;
+      }
+      return null;
+    }
+    for (var i = list.length - 1; i >= 0; i--) {
+      var c = stopCoord(list[i]);
+      if (c) return c;
+    }
+    if (state.mode === "custom") return startCoord();
+    return null;
+  }
+
+  function coordForInputValue(inputEl) {
+    var pick = inputPicks[inputEl.id];
+    if (pick && pick.label === String(inputEl.value || "").trim()) return pick;
+    var b = findBundledTown(inputEl.value);
+    return b || null;
+  }
+
+  function fillDriveNote(driveId, from, to, force) {
+    var el = driveId ? document.getElementById(driveId) : null;
+    if (!el || !from || !to) return;
+    var cur = String(el.value || "").trim();
+    if (cur && !force && cur !== autoDriveValues[driveId]) return;
+    var est = driveEstimate(from, to);
+    el.value = est.text;
+    autoDriveValues[driveId] = est.text;
+  }
+
+  /* ----- Autocomplete dropdown ----- */
+  function acListEl(inputId) { return document.getElementById(inputId + "-ac"); }
+
+  function closeAc(inputId) {
+    var list = acListEl(inputId);
+    var inp = document.getElementById(inputId);
+    if (list) { list.hidden = true; list.innerHTML = ""; }
+    if (inp) inp.setAttribute("aria-expanded", "false");
+    if (acState[inputId]) { acState[inputId].items = []; acState[inputId].active = -1; }
+  }
+
+  function closeAllAc(except) {
+    Object.keys(AC_INPUTS).forEach(function (id) { if (id !== except) closeAc(id); });
+  }
+
+  function renderAc(inputId, items, note) {
+    var list = acListEl(inputId);
+    var inp = document.getElementById(inputId);
+    if (!list || !inp) return;
+    if (!acState[inputId]) acState[inputId] = { items: [], active: -1, seq: 0, timer: null };
+    acState[inputId].items = items;
+    acState[inputId].active = -1;
+    if (!items.length) {
+      list.innerHTML = note ? '<div class="ac-note">' + esc(note) + '</div>' : "";
+      list.hidden = !note;
+      inp.setAttribute("aria-expanded", note ? "true" : "false");
+      return;
+    }
+    list.innerHTML = items.map(function (t, i) {
+      return '<button type="button" class="ac-item" role="option" data-ac-input="' + esc(inputId) + '" data-ac-idx="' + i + '" id="' + esc(inputId) + '-opt-' + i + '">' +
+        '<span>' + esc(t.name) + (t.state ? ", " + esc(t.state) : "") + '</span>' +
+        (t.state ? '<span class="ac-state">' + esc(t.state) + '</span>' : "") +
+        '</button>';
+    }).join("") + (note ? '<div class="ac-note">' + esc(note) + '</div>' : "");
+    list.hidden = false;
+    inp.setAttribute("aria-expanded", "true");
+  }
+
+  function mergeTowns(base, extra) {
+    var seen = {};
+    var out = [];
+    base.concat(extra).forEach(function (t) {
+      var k = townKey(t);
+      if (seen[k]) return;
+      // Skip a live duplicate that shares the name with a bundled town in the same state, or with no state.
+      var dupName = out.some(function (o) {
+        return normText(o.name) === normText(t.name) && (!t.state || !o.state || o.state === t.state);
+      });
+      if (dupName) return;
+      seen[k] = true;
+      out.push(t);
+    });
+    return out.slice(0, 10);
+  }
+
+  function onAcInput(inp) {
+    var inputId = inp.id;
+    if (!acState[inputId]) acState[inputId] = { items: [], active: -1, seq: 0, timer: null };
+    var st = acState[inputId];
+    clearTimeout(st.timer);
+    st.seq++;
+    var pick = inputPicks[inputId];
+    if (pick && pick.label !== String(inp.value || "").trim()) delete inputPicks[inputId];
+    if (inputId === "byo-stop-name" && pendingStop && pendingStop.label !== String(inp.value || "").trim()) {
+      pendingStop = null;
+      refreshByoMap(false);
+    }
+    var q = String(inp.value || "").trim();
+    if (normText(q).length < 2) { closeAc(inputId); return; }
+    var local = localTownMatches(q);
+    renderAc(inputId, local, local.length ? "" : "Looking up more towns...");
+    var mySeq = st.seq;
+    st.timer = setTimeout(function () {
+      liveTownSearch(q)
+        .then(function (live) {
+          if (mySeq !== st.seq || document.activeElement !== inp) return;
+          var qn = normText(q);
+          live = live.filter(function (t) { return normText(t.name).indexOf(qn) >= 0; });
+          var merged = mergeTowns(localTownMatches(q), live);
+          renderAc(inputId, merged, merged.length ? "" : "No matching town found. You can still use what you typed.");
+        })
+        .catch(function () {
+          if (mySeq !== st.seq) return;
+          if (!local.length) renderAc(inputId, [], "Live town lookup is unavailable right now. You can still use what you typed.");
+        });
+    }, 350);
+  }
+
+  function chooseAcItem(inputId, idx) {
+    var st = acState[inputId];
+    var inp = document.getElementById(inputId);
+    if (!st || !inp || !st.items[idx]) return;
+    applyTownToInput(inp, st.items[idx]);
+    closeAc(inputId);
+  }
+
+  function applyTownToInput(inp, town) {
+    var inputId = inp.id;
+    var label = townLabel(town);
+    inp.value = label;
+    inputPicks[inputId] = { label: label, name: town.name, state: town.state, lat: town.lat, lon: town.lon };
+    if (acState[inputId]) { acState[inputId].seq++; clearTimeout(acState[inputId].timer); }
+
+    if (inputId === "byo-start") {
+      state.customStart = label;
+      state.customStartLat = town.lat;
+      state.customStartLon = town.lon;
+      setMapTapMode("stop");
+      setMapStatus("Start town set to " + label + ". Now tap the map or type to add your next stop.");
+      refreshByoMap(true, { lat: town.lat, lon: town.lon });
+      var stopInp = $("#byo-stop-name");
+      if (stopInp && stopInp.value.trim()) fillDriveNote("byo-stop-drive", startCoord(), coordForInputValue(stopInp), true);
+      return;
+    }
+
+    var driveId = AC_INPUTS[inputId] && AC_INPUTS[inputId].drive;
+    fillDriveNote(driveId, previousPointFor(inputId), town, true);
+    if (inputId === "byo-stop-name") {
+      pendingStop = { label: label, lat: town.lat, lon: town.lon };
+      refreshByoMap(true, { lat: town.lat, lon: town.lon });
+    }
+  }
+
+  function moveAcActive(inputId, dir) {
+    var st = acState[inputId];
+    var list = acListEl(inputId);
+    if (!st || !list || list.hidden || !st.items.length) return;
+    st.active = (st.active + dir + st.items.length) % st.items.length;
+    $all(".ac-item", list).forEach(function (b, i) { b.classList.toggle("active", i === st.active); });
+    var el = document.getElementById(inputId + "-opt-" + st.active);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+  }
+
+  /* ----- Map picker ----- */
+  function setMapStatus(msg) {
+    var el = $("#byo-map-status");
+    if (el) el.textContent = msg;
+  }
+
+  function setMapTapMode(mode) {
+    mapTapMode = mode === "stop" ? "stop" : "start";
+    var a = $("#map-mode-start");
+    var b = $("#map-mode-stop");
+    if (a) { a.classList.toggle("active", mapTapMode === "start"); a.setAttribute("aria-pressed", mapTapMode === "start" ? "true" : "false"); }
+    if (b) { b.classList.toggle("active", mapTapMode === "stop"); b.setAttribute("aria-pressed", mapTapMode === "stop" ? "true" : "false"); }
+  }
+
+  function loadLeafletFallback(done) {
+    if (window.L) { done(); return; }
+    if (leafletLoading) return;
+    leafletLoading = true;
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js";
+    s.onload = function () { leafletLoading = false; done(); };
+    s.onerror = function () { leafletLoading = false; done(); };
+    document.head.appendChild(s);
+    if (!document.querySelector('link[href*="cdnjs"][href*="leaflet"]')) {
+      var l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css";
+      document.head.appendChild(l);
+    }
+  }
+
+  function showMapFallback(show) {
+    var fb = $("#byo-map-fallback");
+    if (fb) fb.hidden = !show;
+  }
+
+  function pinIcon(text, cls) {
+    return window.L.divIcon({
+      className: "or-pin " + cls,
+      html: "<span><b>" + esc(text) + "</b></span>",
+      iconSize: [30, 30],
+      iconAnchor: [15, 15]
+    });
+  }
+
+  function initByoMap() {
+    var el = $("#byo-map");
+    if (!el) return;
+    if (!window.L) {
+      showMapFallback(true);
+      loadLeafletFallback(function () {
+        if (window.L) { showMapFallback(false); initByoMap(); }
+      });
+      return;
+    }
+    showMapFallback(false);
+    if (byoMap) {
+      setTimeout(function () { byoMap.invalidateSize(); refreshByoMap(true); }, 60);
+      return;
+    }
+    byoMap = window.L.map(el, { scrollWheelZoom: false, tap: true, worldCopyJump: false }).setView([-28.5, 134.5], 4);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    }).addTo(byoMap);
+    byoTownLayer = window.L.layerGroup().addTo(byoMap);
+    AU_TOWNS.forEach(function (t) {
+      var m = window.L.circleMarker([t.lat, t.lon], {
+        radius: 4, color: "#0b2c59", weight: 1, fillColor: "#febb02", fillOpacity: 0.85
+      });
+      m.bindTooltip(esc(townLabel(t)), { direction: "top", className: "or-town-tip" });
+      m.on("click", function (ev) {
+        // Stop this tap reaching the map's own click handler (Leaflet bubbles marker clicks to the map).
+        lastDotClickAt = Date.now();
+        if (ev) {
+          window.L.DomEvent.stopPropagation(ev);
+          if (ev.originalEvent) window.L.DomEvent.stopPropagation(ev.originalEvent);
+        }
+        applyMapTown(t, "pin");
+      });
+      m.addTo(byoTownLayer);
+    });
+    byoLayers = window.L.layerGroup().addTo(byoMap);
+    byoMap.on("click", onByoMapClick);
+    byoMap.on("zoomend", updateTownPinVisibility);
+    updateTownPinVisibility();
+    setTimeout(function () { byoMap.invalidateSize(); refreshByoMap(true); }, 80);
+  }
+
+  function updateTownPinVisibility() {
+    if (!byoMap || !byoTownLayer) return;
+    var show = true;
+    if (show && !byoMap.hasLayer(byoTownLayer)) byoMap.addLayer(byoTownLayer);
+    if (!show && byoMap.hasLayer(byoTownLayer)) byoMap.removeLayer(byoTownLayer);
+  }
+
+  function onByoMapClick(e) {
+    if (!e || !e.latlng) return;
+    // Ignore the map click that follows a yellow town dot tap (mouse or touch).
+    if (Date.now() - lastDotClickAt < 400) return;
+    var lat = e.latlng.lat;
+    var lon = e.latlng.lng;
+    var seq = ++mapTapSeq;
+    setMapStatus("Finding the nearest town...");
+    reverseTown(lat, lon, 10)
+      .then(function (place) {
+        if (seq !== mapTapSeq) return;
+        if (place) {
+          // Keep the pin where the finger tapped, but use the resolved town name.
+          applyMapTown({ name: place.name, state: place.state, lat: lat, lon: lon }, "tap", { lat: lat, lon: lon });
+        } else {
+          fallbackMapPoint(lat, lon);
+        }
+      })
+      .catch(function () {
+        if (seq !== mapTapSeq) return;
+        fallbackMapPoint(lat, lon);
+      });
+  }
+
+  function reverseTown(lat, lon, zoom) {
+    return fetchJson(NOMINATIM + "reverse?format=jsonv2&lat=" + lat.toFixed(5) + "&lon=" + lon.toFixed(5) + "&zoom=" + zoom + "&addressdetails=1", 7000)
+      .then(function (row) {
+        var place = placeFromNominatim(row);
+        // zoom=10 can resolve to the whole state in rural areas, so zoom in once more.
+        if (!place && zoom < 14) return reverseTown(lat, lon, 14);
+        return place;
+      });
+  }
+
+  function placeFromPhoton(f) {
+    var p = (f && f.properties) || {};
+    var g = (f && f.geometry && f.geometry.coordinates) || [];
+    if (String(p.countrycode || "").toUpperCase() !== "AU") return null;
+    if (!/^(city|town|village|hamlet|suburb|locality)$/.test(String(p.osm_value || ""))) return null;
+    var lon = parseFloat(g[0]);
+    var lat = parseFloat(g[1]);
+    if (!p.name || !isFinite(lat) || !isFinite(lon)) return null;
+    return { name: String(p.name), state: stateAbbr(p.state), lat: lat, lon: lon, src: "live" };
+  }
+
+  /* Live lookup: OpenStreetMap Nominatim plus Photon (both free, no key).
+     Nominatim matches full names, Photon also matches partial names as you type. */
+  function liveTownSearch(q) {
+    var nom = fetchJson(NOMINATIM + "search?format=jsonv2&countrycodes=au&limit=6&addressdetails=1&q=" + encodeURIComponent(q), 7000)
+      .then(function (rows) { return (Array.isArray(rows) ? rows : []).map(placeFromNominatim).filter(Boolean); })
+      .catch(function () { return null; });
+    var pho = fetchJson("https://photon.komoot.io/api/?limit=8&lang=en&bbox=112,-44,154,-10&q=" + encodeURIComponent(q), 7000)
+      .then(function (res) { return ((res && res.features) || []).map(placeFromPhoton).filter(Boolean); })
+      .catch(function () { return null; });
+    return Promise.all([nom, pho]).then(function (pair) {
+      if (pair[0] === null && pair[1] === null) throw new Error("live lookup unavailable");
+      return (pair[1] || []).concat(pair[0] || []);
+    });
+  }
+
+  function fallbackMapPoint(lat, lon) {
+    var near = nearestBundledTown(lat, lon);
+    if (near && near.km <= 40) {
+      applyMapTown(near.town, "tap");
+      return;
+    }
+    applyMapTown({ name: "Map point " + lat.toFixed(2) + ", " + lon.toFixed(2), state: "", lat: lat, lon: lon }, "tap");
+  }
+
+  function applyMapTown(town, source, tappedAt) {
+    var label = townLabel(town);
+    var startInp = $("#byo-start");
+    var useStart = mapTapMode === "start" || !String(state.customStart || "").trim();
+    if (useStart) {
+      if (startInp) startInp.value = label;
+      state.customStart = label;
+      state.customStartLat = town.lat;
+      state.customStartLon = town.lon;
+      inputPicks["byo-start"] = { label: label, name: town.name, state: town.state, lat: town.lat, lon: town.lon };
+      lastMapAction = { type: "start" };
+      setMapTapMode("stop");
+      setMapStatus("Start town set to " + label + ". Now tap the map to add your next stop.");
+      refreshByoMap(true, tappedAt || null);
+      toast("Start town: " + label);
+      return;
+    }
+    var nights = Math.max(MIN_NIGHTS, Math.min(MAX_NIGHTS, parseInt($("#byo-stop-nights").value, 10) || 2));
+    var prev = previousPointFor("byo-stop-name");
+    var est = prev ? driveEstimate(prev, town) : null;
+    var id = newStopId();
+    state.customStops.push({
+      id: id,
+      name: label,
+      nights: nights,
+      km: est ? est.km : 90,
+      mins: est ? est.mins : 60,
+      driveNote: est ? est.text : "",
+      lat: town.lat,
+      lon: town.lon
+    });
+    state.stops[id] = { on: true, nights: nights };
+    lastMapAction = { type: "stop", id: id };
+    pendingStop = null;
+    var stopInp = $("#byo-stop-name");
+    if (stopInp) stopInp.value = "";
+    var driveEl = $("#byo-stop-drive");
+    if (driveEl) driveEl.value = "";
+    renderByoStopList();
+    setMapStatus("Added stop " + state.customStops.length + ": " + label + (est ? " (" + est.text + ")" : "") + ".");
+    refreshByoMap(true);
+    toast("Stop added: " + label);
+  }
+
+  function refreshByoMap(fit, focus) {
+    updateMapCount();
+    if (!byoMap || !byoLayers || !window.L) return;
+    byoLayers.clearLayers();
+    var pts = [];
+    var sc = String(state.customStart || "").trim() ? startCoord() : null;
+    if (sc) {
+      pts.push(sc);
+      window.L.marker([sc.lat, sc.lon], { icon: pinIcon("S", "or-pin-start"), title: "Start: " + state.customStart, zIndexOffset: 500 })
+        .bindTooltip("Start: " + esc(state.customStart), { direction: "top", offset: [7, -28] })
+        .addTo(byoLayers);
+    }
+    (state.customStops || []).forEach(function (cs, idx) {
+      var c = stopCoord(cs);
+      if (!c) return;
+      pts.push(c);
+      window.L.marker([c.lat, c.lon], { icon: pinIcon(String(idx + 1), "or-pin-stop"), title: cs.name, zIndexOffset: 600 })
+        .bindTooltip((idx + 1) + ". " + esc(cs.name), { direction: "top", offset: [7, -28] })
+        .addTo(byoLayers);
+    });
+    if (pts.length >= 2) {
+      window.L.polyline(pts.map(function (p) { return [p.lat, p.lon]; }), { color: "#0d9488", weight: 4, opacity: 0.9 }).addTo(byoLayers);
+    }
+    var pend = pendingStop;
+    if (pend) {
+      var last = pts.length ? pts[pts.length - 1] : null;
+      window.L.marker([pend.lat, pend.lon], { icon: pinIcon("+", "or-pin-pending"), title: pend.label, zIndexOffset: 700 })
+        .bindTooltip("Next: " + esc(pend.label) + " (tap + Add Stop)", { direction: "top", offset: [7, -28] })
+        .addTo(byoLayers);
+      if (last) {
+        window.L.polyline([[last.lat, last.lon], [pend.lat, pend.lon]], { color: "#0d9488", weight: 3, opacity: 0.7, dashArray: "6 8" }).addTo(byoLayers);
+      }
+      pts = pts.concat([pend]);
+    }
+    if (!fit) return;
+    if (pts.length >= 2) {
+      byoMap.fitBounds(pts.map(function (p) { return [p.lat, p.lon]; }), { padding: [40, 40], maxZoom: 11 });
+    } else if (pts.length === 1) {
+      byoMap.setView([pts[0].lat, pts[0].lon], Math.max(byoMap.getZoom(), 8));
+    } else if (focus) {
+      byoMap.setView([focus.lat, focus.lon], 8);
+    }
+  }
+
+  function updateMapCount() {
+    var el = $("#byo-map-count");
+    if (!el) return;
+    var n = (state.customStops || []).length;
+    el.textContent = (String(state.customStart || "").trim() ? "Start set" : "No start yet") + ", " + n + " stop" + (n === 1 ? "" : "s");
+  }
+
+  function syncMapModeForState() {
+    setMapTapMode(String(state.customStart || "").trim() ? "stop" : "start");
+    setMapStatus(String(state.customStart || "").trim()
+      ? "Tap the map to add your next stop, or switch back to change the start town."
+      : "Tap the map to set your start town.");
+  }
+
+  function bindV41Events() {
+    document.addEventListener("pointerdown", function (e) {
+      var item = e.target.closest("[data-ac-input]");
+      if (item) {
+        e.preventDefault();
+        chooseAcItem(item.getAttribute("data-ac-input"), parseInt(item.getAttribute("data-ac-idx"), 10));
+        return;
+      }
+      if (!e.target.closest(".ac-wrap")) closeAllAc();
+    });
+
+    document.addEventListener("click", function (e) {
+      var t = e.target;
+      var modeBtn = t.closest("[data-map-mode]");
+      if (modeBtn) {
+        setMapTapMode(modeBtn.getAttribute("data-map-mode"));
+        setMapStatus(mapTapMode === "start" ? "Tap the map to set your start town." : "Tap the map to add your next stop.");
+        return;
+      }
+      if (t.closest("#byo-map-fit-btn")) {
+        if (byoMap) refreshByoMap(true);
+        return;
+      }
+      if (t.closest("#byo-map-undo-btn")) {
+        if (!lastMapAction) { toast("No map tap to undo yet."); return; }
+        if (lastMapAction.type === "stop") {
+          var uid = lastMapAction.id;
+          state.customStops = state.customStops.filter(function (cs) { return cs.id !== uid; });
+          delete state.stops[uid];
+          renderByoStopList();
+          setMapStatus("Last map stop removed.");
+        } else {
+          state.customStart = "";
+          state.customStartLat = null;
+          state.customStartLon = null;
+          var si = $("#byo-start");
+          if (si) si.value = "";
+          delete inputPicks["byo-start"];
+          setMapTapMode("start");
+          setMapStatus("Start town cleared. Tap the map to set your start town.");
+        }
+        lastMapAction = null;
+        refreshByoMap(true);
+        return;
+      }
+    });
+
+    document.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t.id || !AC_INPUTS[t.id]) return;
+      if (t.id === "byo-start") {
+        var pk = inputPicks["byo-start"];
+        if (!pk || pk.label !== t.value.trim()) {
+          var b = findBundledTown(t.value);
+          state.customStartLat = b ? b.lat : null;
+          state.customStartLon = b ? b.lon : null;
+          if (b && normText(t.value) === normText(townLabel(b))) {
+            setMapTapMode("stop");
+          }
+        }
+        refreshByoMap(false);
+      }
+      onAcInput(t);
+    });
+
+    document.addEventListener("keydown", function (e) {
+      var t = e.target;
+      if (!t.id || !AC_INPUTS[t.id]) return;
+      var st = acState[t.id];
+      var list = acListEl(t.id);
+      var open = list && !list.hidden && st && st.items.length;
+      if (e.key === "ArrowDown" && open) { e.preventDefault(); moveAcActive(t.id, 1); }
+      else if (e.key === "ArrowUp" && open) { e.preventDefault(); moveAcActive(t.id, -1); }
+      else if (e.key === "Enter" && open && st.active >= 0) { e.preventDefault(); chooseAcItem(t.id, st.active); }
+      else if (e.key === "Enter" && open && t.id !== "byo-start" && st.items.length) {
+        // Enter with no highlight picks the top suggestion instead of submitting nothing.
+        e.preventDefault();
+        chooseAcItem(t.id, 0);
+      } else if (e.key === "Escape") { closeAc(t.id); }
+    });
+
+    document.addEventListener("focusin", function (e) {
+      var t = e.target;
+      if (t.id && AC_INPUTS[t.id] && normText(t.value).length >= 2 && !inputPicks[t.id]) onAcInput(t);
+    });
+
+    document.addEventListener("focusout", function (e) {
+      var t = e.target;
+      if (!t.id || !AC_INPUTS[t.id]) return;
+      setTimeout(function () {
+        if (document.activeElement !== t) closeAc(t.id);
+      }, 200);
+      // If the typed town matches a known town exactly, lock in its coordinates.
+      if (!inputPicks[t.id]) {
+        var b = findBundledTown(t.value);
+        if (b) {
+          inputPicks[t.id] = { label: String(t.value).trim(), name: b.name, state: b.state, lat: b.lat, lon: b.lon };
+          if (t.id === "byo-start") {
+            state.customStartLat = b.lat;
+            state.customStartLon = b.lon;
+            setMapTapMode("stop");
+            refreshByoMap(true);
+          } else {
+            var dId = AC_INPUTS[t.id].drive;
+            var dEl = dId ? document.getElementById(dId) : null;
+            if (dEl && !String(dEl.value || "").trim()) fillDriveNote(dId, previousPointFor(t.id), b, false);
+            if (t.id === "byo-stop-name") {
+              pendingStop = { label: townLabel(b), lat: b.lat, lon: b.lon };
+              refreshByoMap(true);
+            }
+          }
+        }
+      }
+    });
   }
 
   function bindEvents() {
@@ -1761,6 +2497,7 @@
       if (t.closest("#byo-add-stop-btn")) {
         if (addCustomStopFromInputs($("#byo-stop-name"), $("#byo-stop-nights"), $("#byo-stop-drive"))) {
           renderByoStopList();
+          refreshByoMap(true);
           toast("Stop added!");
         }
         return;
@@ -1776,6 +2513,7 @@
           state.customStops[idx] = state.customStops[swap];
           state.customStops[swap] = tmp;
           renderByoStopList();
+          refreshByoMap(true);
         }
         return;
       }
@@ -2195,6 +2933,7 @@
     state = defaultState(DATA.routes[0].id, "preplanned");
     loadFromHash();
     bindEvents();
+    bindV41Events();
     renderAll();
     window.addEventListener("hashchange", function () {
       if (loadFromHash()) renderAll();
